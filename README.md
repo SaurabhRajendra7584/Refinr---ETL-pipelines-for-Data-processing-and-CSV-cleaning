@@ -1,11 +1,11 @@
 
-# 🔥 ETL Pipeline for Data Cleaning and CSV Cleaning Automation Web App
+#  ETL Pipeline for Data Cleaning and CSV Cleaning Automation Web App
 
-#### 👑 Developed & Owned by: **Saurabh Rajendra**
+####  Developed & Owned by: **Saurabh Rajendra**
 
 ---
 # Check out: https://refinr-etl-pipelines-for-data-processing.onrender.com/
-## 🚀 Project Overview
+##  Project Overview
 
 This is a **complete ETL (Extract - Transform - Load) Pipeline Automation Project** built entirely from scratch using Python, Flask, Pandas, MySQL, and advanced automation techniques.
 
@@ -145,7 +145,7 @@ Example (in `scheduler.py`):
 scheduler.add_job(run_etl, 'interval', minutes=5)
 ```
 
-This means ETL will automatically run every 5 minutes.
+This means ETL will automatically run every 5 minutes. (as of that the data should be updating for every 5 mins which means it will perform ETL task live)
 
 ---
 
