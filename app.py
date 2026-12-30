@@ -1,10 +1,11 @@
 # app.py - Main Flask Application
-from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash
+from flask import Flask, render_template, request, jsonify, send_from_directory, redirect, url_for, flash, abort
 from werkzeug.utils import secure_filename
 import pandas as pd
 import numpy as np
 import os
 import json
+import secrets
 from datetime import datetime, timedelta
 import logging
 from threading import Thread
@@ -35,7 +36,8 @@ warnings.filterwarnings('ignore')
 
 # Initialize Flask app
 app = Flask(__name__)
-app.secret_key = 'iwfy4jjr74hioovop%&%&yg67Tudbc8h2'
+# Set SECRET_KEY to keep sessions valid across restarts
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['PROCESSED_FOLDER'] = 'processed'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
@@ -140,7 +142,7 @@ class DataCleaner:
                     df[column].fillna(method='ffill', inplace=True)
         
         missing_after = df.isnull().sum().sum()
-        self.cleaning_report['missing_values_handled'] = missing_before - missing_after
+        self.cleaning_report['missing_values_handled'] = int(missing_before - missing_after)
         self.cleaning_report['cleaning_steps'].append(f"Handled {missing_before - missing_after} missing values")
         
         return df
@@ -550,7 +552,9 @@ class ScheduleManager:
             else:
                 # Custom cron pattern
                 parts = schedule_pattern.split()
-                if len(parts) == 5:
+                if len(parts) != 5:
+                    raise ValueError('Expected daily, weekly or a 5-field cron pattern')
+                else:
                     scheduler.add_job(
                         func=self.run_scheduled_etl,
                         trigger="cron",
@@ -665,12 +669,12 @@ def upload_file():
             plots = visualizer.generate_comprehensive_report(cleaned_df, filename)
             
             # Save processed data
-            processed_filename = f"processed_{filename}"
+            processed_filename = f"processed_{os.path.splitext(filename)[0]}.csv"
             processed_filepath = os.path.join(app.config['PROCESSED_FOLDER'], processed_filename)
             cleaned_df.to_csv(processed_filepath, index=False)
             
             # Save to database
-            if db_manager.connect():
+            if db_manager.connect() and db_manager.create_tables():
                 table_name = os.path.splitext(filename)[0]
                 db_manager.save_data_to_table(cleaned_df, table_name)
                 
@@ -689,8 +693,17 @@ def upload_file():
             # Generate HTML table
             table_html = cleaned_df.head(100).to_html(classes='table table-striped', table_id='data-table')
             
+            report = cleaner.cleaning_report
+            issues_fixed = (report['missing_values_handled']
+                            + report['duplicates_removed']
+                            + report['outliers_removed'])
+
             return render_template('result.html', 
                                  table=table_html,
+                                 row_count=len(cleaned_df),
+                                 column_count=len(cleaned_df.columns),
+                                 issues_fixed=issues_fixed,
+                                 download_name=processed_filename,
                                  cleaning_report=cleaner.cleaning_report,
                                  plots=plots,
                                  filename=filename)
@@ -700,34 +713,52 @@ def upload_file():
             flash(f'Error processing file: {str(e)}')
             return redirect(url_for('index'))
 
+@app.route('/download/<filename>')
+def download_file(filename):
+    """Download a cleaned file produced by an upload"""
+    if not filename.startswith('processed_'):
+        abort(404)
+    folder = os.path.abspath(app.config['PROCESSED_FOLDER'])
+    return send_from_directory(folder, filename, as_attachment=True)
+
+def uploaded_csv_files():
+    """CSV files that can be scheduled: only ones already in the upload folder"""
+    return sorted(name for name in os.listdir(app.config['UPLOAD_FOLDER'])
+                  if name.lower().endswith('.csv'))
+
 @app.route('/schedule')
 def schedule_page():
-    return render_template('schedule.html')
+    return render_template('schedule.html',
+                           files=uploaded_csv_files(),
+                           jobs=schedule_manager.jobs)
 
 @app.route('/schedule', methods=['POST'])
 def create_schedule():
-    job_name = request.form['job_name']
-    file_path = request.form['file_path']
-    schedule_pattern = request.form['schedule_pattern']
-    
-    if schedule_manager.schedule_job(job_name, file_path, schedule_pattern):
+    job_name = request.form.get('job_name', '').strip()
+    file_name = request.form.get('file_path', '')
+    schedule_pattern = request.form.get('schedule_pattern', '').strip()
+    if schedule_pattern == 'custom':
+        schedule_pattern = request.form.get('cron', '').strip()
+
+    if job_name and file_name in uploaded_csv_files() and schedule_manager.schedule_job(
+            job_name, os.path.join(app.config['UPLOAD_FOLDER'], file_name), schedule_pattern):
         flash('Job scheduled successfully!')
     else:
         flash('Error scheduling job!')
-    
+
     return redirect(url_for('schedule_page'))
 
 @app.route('/api/jobs')
 def get_jobs():
     """API endpoint to get processing jobs"""
-    if db_manager.connect():
+    if db_manager.connect() and db_manager.create_tables():
         try:
-            cursor = db_manager.connection.cursor(dictionary=True)
-            cursor.execute("SELECT * FROM processing_jobs ORDER BY created_at DESC LIMIT 10")
-            jobs = cursor.fetchall()
-            return jsonify(jobs)
-        except:
-            return jsonify([])
+            db_manager.connection.row_factory = sqlite3.Row
+            cursor = db_manager.connection.cursor()
+            cursor.execute("SELECT * FROM processing_jobs ORDER BY id DESC LIMIT 10")
+            return jsonify([dict(row) for row in cursor.fetchall()])
+        except sqlite3.Error as e:
+            logger.error(f"Error reading processing jobs: {e}")
     return jsonify([])
 
 @app.route('/api/stats')
@@ -736,8 +767,7 @@ def get_stats():
     stats = {
         'total_jobs': 0,
         'total_rows_processed': 0,
-        'average_processing_time': 0,
-        'success_rate': 100
+        'average_processing_time': 0
     }
     
     if db_manager.connect():
@@ -759,5 +789,7 @@ if __name__ == '__main__':
     if db_manager.connect():
         db_manager.create_tables()
     
-    # Start the Flask app
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    # Local-only and debug off unless configured through the environment
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1',
+            host=os.environ.get('FLASK_HOST', '127.0.0.1'),
+            port=int(os.environ.get('PORT', '5000')))

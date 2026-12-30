@@ -46,15 +46,15 @@
                 <p class="results-subtitle">Your dataset has been successfully cleaned and processed</p>
             </div>
 
-            <div class="results-content">
+            <div class="results-content" id="results">
                 <div class="results-stats">
                     <div class="stat-card">
                         <div class="stat-icon">
                             <i class="fas fa-table"></i>
                         </div>
                         <div class="stat-info">
-                            <span class="stat-number" id="row-count">--</span>
-                            <span class="stat-label">Rows Processed</span>
+                            <span class="stat-number" id="row-count">{{ row_count }}</span>
+                            <span class="stat-label">Rows After Cleaning</span>
                         </div>
                     </div>
                     <div class="stat-card">
@@ -62,7 +62,7 @@
                             <i class="fas fa-columns"></i>
                         </div>
                         <div class="stat-info">
-                            <span class="stat-number" id="col-count">--</span>
+                            <span class="stat-number" id="col-count">{{ column_count }}</span>
                             <span class="stat-label">Columns</span>
                         </div>
                     </div>
@@ -71,8 +71,8 @@
                             <i class="fas fa-broom"></i>
                         </div>
                         <div class="stat-info">
-                            <span class="stat-number" id="cleaned-count">--</span>
-                            <span class="stat-label">Issues Fixed</span>
+                            <span class="stat-number" id="cleaned-count">{{ issues_fixed }}</span>
+                            <span class="stat-label" title="Missing values filled, plus duplicate and outlier rows removed">Issues Fixed</span>
                         </div>
                     </div>
                 </div>
@@ -85,10 +85,10 @@
                                 <i class="fas fa-expand"></i>
                                 <span>Fullscreen</span>
                             </button>
-                            <button class="control-btn" onclick="exportData()">
+                            <a class="control-btn" style="text-decoration: none" href="{{ url_for('download_file', filename=download_name) }}">
                                 <i class="fas fa-download"></i>
-                                <span>Download</span>
-                            </button>
+                                <span>Download CSV</span>
+                            </a>
                         </div>
                     </div>
                     
@@ -116,7 +116,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="footer">
+    <footer class="footer" id="contact">
         <div class="footer-content">
             <div class="footer-section">
                 <h3>Created by</h3>
@@ -140,18 +140,9 @@
         </div>
     </footer>
 
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="loading-overlay">
-        <div class="loading-spinner">
-            <i class="fas fa-spinner fa-spin"></i>
-        </div>
-    </div>
-
     <script>
         // Initialize page
         document.addEventListener('DOMContentLoaded', function() {
-            // Animate stats on load
-            animateStats();
             // Style the data table
             enhanceTable();
             // Add success animation
@@ -159,35 +150,6 @@
                 document.querySelector('.success-animation').classList.add('animate');
             }, 500);
         });
-
-        // Animate statistics
-        function animateStats() {
-            const table = document.querySelector('table');
-            if (table) {
-                const rows = table.querySelectorAll('tr').length - 1; // Exclude header
-                const cols = table.querySelectorAll('th').length;
-                
-                animateNumber('row-count', rows);
-                animateNumber('col-count', cols);
-                animateNumber('cleaned-count', Math.floor(Math.random() * 50) + 10);
-            }
-        }
-
-        // Animate number counting
-        function animateNumber(elementId, targetValue) {
-            const element = document.getElementById(elementId);
-            let currentValue = 0;
-            const increment = targetValue / 50;
-            const timer = setInterval(() => {
-                currentValue += increment;
-                if (currentValue >= targetValue) {
-                    element.textContent = targetValue;
-                    clearInterval(timer);
-                } else {
-                    element.textContent = Math.floor(currentValue);
-                }
-            }, 30);
-        }
 
         // Enhance table appearance
         function enhanceTable() {
@@ -226,19 +188,6 @@
                 icon.className = 'fas fa-expand';
                 text.textContent = 'Fullscreen';
             }
-        }
-
-        // Export data functionality
-        function exportData() {
-            const overlay = document.getElementById('loading-overlay');
-            overlay.style.display = 'flex';
-            
-            // Simulate export process
-            setTimeout(() => {
-                overlay.style.display = 'none';
-                // In real implementation, this would trigger the actual download
-                alert('Export functionality would be implemented here!');
-            }, 2000);
         }
 
         // Share results

@@ -20,9 +20,12 @@ The previously hosted demo is offline, so run it locally using the steps below.
   - convert text columns that hold numbers or dates
   - trim text, title-case `name` columns and strip punctuation from text
   - drop rows with dates before 1900 or more than a year in the future
-- Save the cleaned file to `processed/` as `processed_<original name>`
+- Save the cleaned file to `processed/` as `processed_<original name>.csv` and offer it as a download
+- Show the row count, column count and number of issues fixed (missing values filled, plus duplicate and outlier rows removed)
 - Load the cleaned rows into SQLite (`etl_pipeline.db`)
+- Keep a job history, available at `/api/jobs` and `/api/stats`
 - Preview the first 100 cleaned rows in the browser
+- Schedule daily, weekly or cron-style cleaning of an uploaded CSV at `/schedule`
 
 Cleaning is destructive by design (rows and punctuation are removed), so keep your original file.
 
@@ -81,7 +84,18 @@ python app.py
 
 Then open `http://127.0.0.1:5000/`.
 
-`python app.py` starts Flask in debug mode and listens on all network interfaces. Use it for local development only.
+### Configuration
+
+Optional environment variables:
+
+| Variable      | Default | Purpose |
+| ------------- | ------- | ------- |
+| `SECRET_KEY`  | random on each start | Flask session signing key |
+| `FLASK_DEBUG` | off | Set to `1` to enable debug mode (never on a public server) |
+| `FLASK_HOST`  | `127.0.0.1` | Set to `0.0.0.0` to accept connections from other machines |
+| `PORT`        | `5000` | Port to listen on |
+
+The app has no user accounts, so do not expose it to untrusted users.
 
 ## Tests
 
@@ -90,21 +104,21 @@ pip install pytest
 pytest
 ```
 
-The tests cover the functions in `etl/`. They do not cover the web app. GitHub Actions runs them on every push to `main` and on pull requests.
+The tests cover the functions in `etl/` and the web app's upload, download, job history, scheduling and server settings. GitHub Actions runs them on every push to `main` and on pull requests.
 
 ---
 
 ## Known Limitations
 
-- The **Download** button on the results page is a placeholder. Take the cleaned file from `processed/`.
-- The **Issues Fixed** number on the results page is a random placeholder, not a real count.
 - Plotly charts are generated in the backend but not shown on the results page.
-- The `/schedule` page is not working: its template is missing. The scheduling and email code in `app.py` has placeholder credentials and is not usable from the UI.
-- Job history is not saved, so `/api/jobs` returns an empty list.
+- Scheduled jobs are kept in memory and are lost when the app restarts.
+- Email notifications for scheduled jobs need real SMTP settings in `app.py`; with the placeholders, sending fails and is logged.
+
+---
 
 ## Future Enhancements
 
-- Fix the items above
+- Show the charts on the results page
 - Make the web app use the `etl/` functions
 - User authentication
 - Parquet support

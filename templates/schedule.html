@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schedule a Job - Refinr ETL</title>
+    <style>
+        body { font-family: sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+        label { display: block; margin-top: 1rem; }
+        input, select { width: 100%; padding: .4rem; box-sizing: border-box; }
+        button { margin-top: 1rem; padding: .5rem 1rem; }
+    </style>
+</head>
+<body>
+    <p><a href="{{ url_for('index') }}">Back to upload</a></p>
+    <h1>Schedule a cleaning job</h1>
+    {% for message in get_flashed_messages() %}<p><strong>{{ message }}</strong></p>{% endfor %}
+
+    {% if files %}
+    <form method="post" action="{{ url_for('create_schedule') }}">
+        <label>Job name <input name="job_name" required></label>
+        <label>Uploaded CSV file
+            <select name="file_path">
+                {% for file in files %}<option value="{{ file }}">{{ file }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Schedule
+            <select name="schedule_pattern">
+                <option value="daily">Daily at 09:00</option>
+                <option value="weekly">Weekly, Tuesday at 09:00</option>
+                <option value="custom">Custom cron pattern</option>
+            </select>
+        </label>
+        <label>Cron pattern (custom only) <input name="cron" placeholder="0 9 * * *"></label>
+        <button type="submit">Schedule</button>
+    </form>
+    {% else %}
+    <p>Upload a CSV file first.</p>
+    {% endif %}
+
+    <h2>Scheduled jobs</h2>
+    <ul>
+        {% for name, job in jobs.items() %}<li>{{ name }}: {{ job.schedule_pattern }}</li>{% else %}<li>None</li>{% endfor %}
+    </ul>
+    <p>Jobs are kept in memory and are lost when the app restarts.</p>
+</body>
+</html>
