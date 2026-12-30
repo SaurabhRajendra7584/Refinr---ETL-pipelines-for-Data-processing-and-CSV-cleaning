@@ -1,216 +1,135 @@
+# Refinr: CSV Cleaning and ETL Web App
 
-#  ETL Pipeline for Data Cleaning and CSV Cleaning Automation Web App
+[![CI](https://github.com/SaurabhRajendra7584/Refinr---ETL-pipelines-for-Data-processing-and-CSV-cleaning/actions/workflows/ci.yml/badge.svg)](https://github.com/SaurabhRajendra7584/Refinr---ETL-pipelines-for-Data-processing-and-CSV-cleaning/actions/workflows/ci.yml)
 
-####  Developed & Owned by: **Saurabh Rajendra**
+#### Developed & Owned by: **Saurabh Rajendra**
 
----
-# Check out: https://refinr-etl-pipelines-for-data-processing.onrender.com/
-##  Project Overview
+A Flask web app that takes a dataset upload, cleans it with Pandas, saves the result and loads it into a local SQLite database.
 
-This is a **complete ETL (Extract - Transform - Load) Pipeline Automation Project** built entirely from scratch using Python, Flask, Pandas, MySQL, and advanced automation techniques.
-
-It allows users to:
-
-- Upload raw CSV data
-- Automatically clean & transform data
-- Load into MySQL database
-- Perform analysis & generate plots
-- Automate scheduled ETL tasks
-- Fully production-ready for deployment
+The previously hosted demo is offline, so run it locally using the steps below.
 
 ---
 
-## 🧰 Tech Stack
+## Project Overview
 
-| Layer        | Technology |
-| ------------ | ----------- |
-| Backend      | Python 3.x, Flask |
-| ETL Processing | Pandas, NumPy |
-| Database     | MySQL |
-| Visualization | Seaborn, Matplotlib, Plotly |
-| Scheduler    | APScheduler |
-| Deployment   | Render, Railway, Docker |
-| Others       | SQLAlchemy, schedule |
+- Upload a CSV, Excel (`.xlsx`) or JSON file through the web page (16 MB limit)
+- Clean it automatically:
+  - fill missing values (median for numeric columns, most frequent value for text)
+  - remove duplicate rows
+  - remove numeric outliers with the IQR method
+  - convert text columns that hold numbers or dates
+  - trim text, title-case `name` columns and strip punctuation from text
+  - drop rows with dates before 1900 or more than a year in the future
+- Save the cleaned file to `processed/` as `processed_<original name>`
+- Load the cleaned rows into SQLite (`etl_pipeline.db`)
+- Preview the first 100 cleaned rows in the browser
 
----
-
-## 📂 Project Structure
-
-```bash
-project/
-│
-├── app.py                # Main Flask application
-├── etl.py                # ETL processing module
-├── scheduler.py          # ETL scheduler
-├── db_config.py          # MySQL Database configuration
-├── requirements.txt      # Python dependencies
-├── Procfile              # Deployment configuration
-├── logs/                 # ETL logs
-├── uploads/              # Raw uploaded files
-├── processed/            # Cleaned files
-└── templates/
-    └── index.html        # Flask HTML template
-````
+Cleaning is destructive by design (rows and punctuation are removed), so keep your original file.
 
 ---
 
-## 🔧 Project Setup
+## Tech Stack
 
-### Step 1️⃣ — Clone the Repository
+| Layer          | Technology |
+| -------------- | ---------- |
+| Backend        | Python, Flask |
+| ETL processing | Pandas, NumPy, scikit-learn (in `etl/`) |
+| Database       | SQLite, SQLAlchemy |
+| Scheduling     | APScheduler |
+| Charts         | Plotly |
+| Tests and CI   | pytest, GitHub Actions |
 
-```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/etl-pipeline-app.git
-cd etl-pipeline-app
+---
+
+## Project Structure
+
+```text
+.
+├── app.py             # Flask app: routes, cleaning, SQLite, scheduling code
+├── config.py          # Config class (not used by app.py yet)
+├── etl/
+│   ├── extract.py     # CSV, Excel and JSON readers
+│   ├── transform.py   # Missing values, outliers, encoding, scaling, dtypes
+│   ├── load.py        # Save to CSV or a database
+│   └── config.yaml    # Sample settings (no script reads it yet)
+├── utils/             # Logger and file parser
+├── templates/         # HTML pages
+├── static/css/        # Styles
+├── tests/             # Tests for etl/
+└── requirements.txt
 ```
 
-### Step 2️⃣ — Setup Virtual Environment (Optional but Recommended)
+`etl/` is a set of standalone, tested functions. The web app currently uses its own `DataCleaner` class in `app.py` and does not call them.
+
+---
+
+## Setup
+
+Requires Python 3.11 or newer. No database server is needed.
 
 ```bash
+git clone https://github.com/SaurabhRajendra7584/Refinr---ETL-pipelines-for-Data-processing-and-CSV-cleaning.git
+cd Refinr---ETL-pipelines-for-Data-processing-and-CSV-cleaning
+
 python -m venv venv
-source venv/bin/activate  # Linux/Mac
-venv\Scripts\activate     # Windows
+source venv/bin/activate   # Linux/Mac
+venv\Scripts\activate      # Windows
+
+pip install -r requirements.txt
+python app.py
 ```
 
-### Step 3️⃣ — Install Python Dependencies
+Then open `http://127.0.0.1:5000/`.
+
+`python app.py` starts Flask in debug mode and listens on all network interfaces. Use it for local development only.
+
+## Tests
 
 ```bash
-pip install -r requirements.txt
+pip install pytest
+pytest
 ```
 
-### Step 4️⃣ — Install & Setup MySQL Server
-
-* ✅ You can download MySQL Workbench
-* ✅ OR install MySQL Server directly (Workbench is optional)
-
-### Step 5️⃣ — Create MySQL Database
-
-Inside MySQL:
-
-```sql
-CREATE DATABASE etl_database;
-USE etl_database;
-
-CREATE TABLE cleaned_data (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    col1 VARCHAR(255),
-    col2 VARCHAR(255),
-    col3 VARCHAR(255)
-);
-```
-
-Modify this according to your CSV structure.
-
-### Step 6️⃣ — Update MySQL Credentials
-
-Edit `db_config.py`:
-
-```python
-DB_CONFIG = {
-    'user': 'YOUR_USERNAME',
-    'password': 'YOUR_PASSWORD',
-    'host': 'localhost',
-    'database': 'etl_database'
-}
-```
+The tests cover the functions in `etl/`. They do not cover the web app. GitHub Actions runs them on every push to `main` and on pull requests.
 
 ---
 
-## 🔁 Application Flow
+## Known Limitations
 
-### ✅ Web Interface Upload
+- The **Download** button on the results page is a placeholder. Take the cleaned file from `processed/`.
+- The **Issues Fixed** number on the results page is a random placeholder, not a real count.
+- Plotly charts are generated in the backend but not shown on the results page.
+- The `/schedule` page is not working: its template is missing. The scheduling and email code in `app.py` has placeholder credentials and is not usable from the UI.
+- Job history is not saved, so `/api/jobs` returns an empty list.
 
-* Open `http://127.0.0.1:5000/`
-* Upload raw CSV file via Web Form
+## Future Enhancements
 
-### ✅ Automated ETL
-
-* File is automatically cleaned (handled missing values, converted datatypes)
-* Cleaned file stored in `/processed/` directory
-
-### ✅ Load into MySQL
-
-* After cleaning, data is automatically inserted into MySQL
-
-### ✅ Visualization
-
-* Various plots generated using Seaborn, Matplotlib, and Plotly (in ETL pipeline)
-
-### ✅ Scheduling (Full Automation)
-
-We added **APScheduler** to schedule the ETL job automatically at fixed intervals.
-
-Example (in `scheduler.py`):
-
-```python
-scheduler.add_job(run_etl, 'interval', minutes=5)
-```
-
-This means ETL will automatically run every 5 minutes. (as of that the data should be updating for every 5 mins which means it will perform ETL task live)
+- Fix the items above
+- Make the web app use the `etl/` functions
+- User authentication
+- Parquet support
+- Real-time monitoring dashboard
 
 ---
 
-## ⚙ Deployment Ready
+## Screenshots
 
-This app can be easily deployed on:
-
-* **Render** ✅
-* **Railway** ✅
-* **Docker** ✅
-* **Vercel (Backend API + Frontend)** ✅
-* **VPS Server** ✅
-
-Includes:
-
-* `requirements.txt`
-* `Procfile`
-* Clean folder structure for CI/CD pipelines
-
----
-
-## 🔒 Security
-
-* File validation
-* Error handling & exception management
-* Clean directory separation for raw, processed, and logs
-
----
-
-## 🌟 Future Enhancements
-
-* User Authentication system (Admin Panel)
-* Multi-format file support (XLSX, JSON, Parquet)
-* Real-time monitoring dashboard
-* Email Notifications after ETL job completion
-* Full ML-Driven Data Cleaning Pipeline
-
----
-
-## 👑 Developed By
-
-> **Saurabh Rajendra**
-
-* 🔗 GitHub: [github.com/YOUR\_GITHUB\_USERNAME](https://github.com/SaurabhRajendra7584/SaurabhRajendra.github.io)]([https://github.com/SaurabhRajendra7584](https://github.com/SaurabhRajendra7584/SaurabhRajendra.github.io))
-* 🔗 LinkedIn: (https://www.linkedin.com/in/saurabhrajendradubey)
-
----
-
-## 🙏 Special Notes
-
-> This entire project was developed as part of my personal journey to master **End-to-End Data Engineering**
-> including Web App, ETL, Automation, Database Integration & Deployment.
-
----
-
-## 📸 Screenshots
-
-*(You may add screenshots of your Web App UI, upload screen, ETL logs, and MySQL tables here for more impact)*
 ![image](https://github.com/user-attachments/assets/68a59b79-959d-45a3-97fa-0a22a029168b)
 ![image](https://github.com/user-attachments/assets/928f82bb-6561-456e-af89-94c43d0d4b5a)
 ![image](https://github.com/user-attachments/assets/22fdbb25-5e82-472d-b0ad-901fa729693a)
 
+---
 
+## Developed By
 
-## 💻 License
+**Saurabh Rajendra**
 
-This project is for educational & personal learning purposes and uses MIT License.
->>>>>>> 204c86228f93037c408b188d7e0d39b676df155f
+- GitHub: [@SaurabhRajendra7584](https://github.com/SaurabhRajendra7584)
+- Portfolio: [saurabhrajendra7584.github.io](https://saurabhrajendra7584.github.io/)
+- LinkedIn: [saurabhrajendradubey](https://www.linkedin.com/in/saurabhrajendradubey)
+
+> This project was developed as part of my personal journey to learn end-to-end data engineering: web app, ETL, automation and database integration.
+
+## License
+
+[MIT License](LICENSE)
